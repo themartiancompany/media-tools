@@ -91,6 +91,14 @@ For a full list of the programs
 look into the `media-tools`
 directory.
 
+Manuals are placed in the
+[`man`](
+  https://github.com/themartiancompany/media-tools-man)
+submodule repository and can be consulted
+in HTML format on the submodule repository's
+[Github pages](
+  https://themartiancompany.github.io/media-tools-man).
+
 ### License
 
 All the programs and the documentation
