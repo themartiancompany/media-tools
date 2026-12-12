@@ -162,7 +162,7 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    '-:scvh?' \
+    's-:cvh?' \
     arg; do
   case \
     "${arg}" in
@@ -187,7 +187,7 @@ while \
         _set_overrides
         _usage \
           1 ;;
-      esac
+      esac ;;
     s)
       override_out_stdout="y" ;;
     c)
