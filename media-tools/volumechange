@@ -143,6 +143,10 @@ _set_overrides() {
   elif [[ -z "${quiet}" ]]; then
     quiet="y"
   fi
+  _set_override \
+    "make" \
+    "date" \
+    "$(_get_date_human)"
   _out_file_auto_detect
   _set_override \
     "out" \

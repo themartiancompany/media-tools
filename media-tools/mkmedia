@@ -147,6 +147,16 @@ _audiovid2vid() {
 # Set defaults and, if present, overrides
 # from arch-grub command line option parameters
 _set_overrides() {
+  if [[ -v override_color ]]; then
+    color="${override_color}"
+  elif [[ -z "${color}" ]]; then
+    color="n"
+  fi
+  if [[ -v override_quiet ]]; then
+    quiet="${override_quiet}"
+  elif [[ -z "${quiet}" ]]; then
+    quiet="y"
+  fi
   _set_override \
     "make" \
     "date" \
@@ -163,16 +173,6 @@ _set_overrides() {
     "out" \
     "stdout" \
     "n"
-  if [[ -v override_color ]]; then
-    color="${override_color}"
-  elif [[ -z "${color}" ]]; then
-    color="n"
-  fi
-  if [[ -v override_quiet ]]; then
-    quiet="${override_quiet}"
-  elif [[ -z "${quiet}" ]]; then
-    quiet="y"
-  fi
 }
 
 # Shows configuration options.
@@ -207,9 +207,14 @@ Usage:
     <out-video>
     <in-audio>
     <in-video>
+
   options:
-     -m                   Audio mode (replace, overlap)
-                          Default: ${audio_mode}
+     -m <audio-mode>,
+     --audio-mode <mode>
+
+     Audio mode, it can be replace' or 'overlap'.
+     Default: ${audio_mode}
+
      -e                   Whether to encode the resulting video
                           or use encoder from input media.
                           Default: ${video_encode}
@@ -230,10 +235,50 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'm:ecvh?' \
+    'm:e-:cvh?' \
     arg; do
   case \
     "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        audio-mode)
+          override_audio_mode="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        audio-mode=*)
+          override_audio_mode="${OPTARG#audio-mode=}" ;;
+        video-encode)
+          override_video_encode="y"
+        video-encode=*)
+          override_video_encode="${OPTARG#video-encode=}"
+          if [[ "${override_video_encode}" != "n" && \
+                "${override_video_encode}" != "y"  ]]; then
+            _msg=(
+              "Video encode option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
     m)
       override_audio_mode="${OPTARG}" ;;
     e)

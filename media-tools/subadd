@@ -44,11 +44,9 @@ _requirements() {
 
 # shellcheck disable=SC2034
 _global_variables() {
-  out_stdout=""
   in_file=""
   out_file=""
-  sub_file=""
-  sub_mode=""
+  make_date=""
   color=""
   quiet=""
 }
@@ -114,22 +112,23 @@ _subadd() {
     "${_out[*]}"
 }
 
-_set_overrides() {
-  _set_override \
-    "sub" \
-    "mode" \
-    "hard"
+_out_file_auto_detect() {
+  local \
+    _out_file
+  _out_file=""
+  if [[ "${out_file}" == "" ]]; then
+    _in_file_name="$(
+      _rm_ext \
+        "${in_file}")"
+    _out_file="${_in_file_name}.sub.mp4"
+  fi
   _set_override \
     "out" \
     "file" \
-    "$( \
-      _get \
-        "in" \
-	"file").sub.mp4"
-  _set_override \
-    "out" \
-    "stdout" \
-    "n"
+    "${_out_file}"
+}
+
+_set_overrides() {
   if [[ -v override_color ]]; then
     color="${override_color}"
   elif [[ -z "${color}" ]]; then
@@ -140,24 +139,36 @@ _set_overrides() {
   elif [[ -z "${quiet}" ]]; then
     quiet="y"
   fi
+  _set_override \
+    "make" \
+    "date" \
+    "$(_get_date_human)"
+  _set_override \
+    "sub" \
+    "mode" \
+    "hard"
+  _out_file_auto_detect
+  _set_override \
+    "out" \
+    "stdout" \
+    "n"
 }
 
 # Shows configuration options.
 _show_config() {
   _msg_info "${app_name} configuration"
-  _msg_info "                Make date:   $(_get "make" "date")"
-  _msg_info "           Subtitles mode:   $(_get "sub" "mode")"
-  _msg_info "           Subtitles file:   $(_get "sub" "file")"
-  _msg_info "              Output file:   $(_get "out" "file")"
-  _msg_info "               Input file:   $(_get "in" "file")"
+  _msg_info "                Make date:   ${make_date}"
+  _msg_info "           Subtitles mode:   ${sub_mode}"
+  _msg_info "           Subtitles file:   ${sub_file}"
+  _msg_info "              Output file:   ${out_file}"
+  _msg_info "               Input file:   ${in_file}"
 }
-
-
 
 # Show help usage, with an exit status.
 # $1: exit status number.
 _usage() {
   local \
+    _exit_code="${1}" \
     _usage_text
   IFS='' \
     read \
@@ -166,25 +177,39 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Remove sound track from video file
+Add subtitles to a video file.
 
 Usage:
-  $(_get "app" "name")
+  ${app_name}"
     [options]
-    <sub_file>
-    <in_file>
-    <out_file>
+    <sub-file>
+    <in-file>
+    <out-file>
+
   options:
-     -m <sub_mode>        Subtitles mode ('hard' or 'soft').
-                          Default: $(_get "sub" "mode")
-     -h                   This message.
-     -v                   Enable verbose output
+
+     -m <sub-mode>,
+     --sub-mode <mode>
+
+     Subtitles mode. It can be 'hard' or 'soft'.
+     Default: '${sub_mode}'
+
+     -h,
+     --help
+
+     This message.
+
+     -v,
+     --verbose
+
+     Enable verbose output.
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
     "${_usage_text}"
   exit \
-    "${1}"
+    "${_exit_code}"
 }
 
 _globals
@@ -194,45 +219,88 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'm:scvh?' \
+    'm:s-:cvh?' \
     arg; do
   case \
     "${arg}" in
-    m) override_sub_mode="${OPTARG}" ;;
-    s) override_out_stdout="y" ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
-    h|?) _set_overrides && \
-	 _usage \
-           0 ;;
+    -)
+      case \
+        "${OPTARG}" in
+        sub-mode)
+          override_sub_mode="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        sub-mode=*)
+          override_sub_mode="${OPTARG#sub-mode=}" ;;
+        out-stdout)
+          override_out_stdout="y"
+        out-stdout=*)
+          override_out_stdout="${OPTARG#out-stdout=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Output to standard output (stdout) option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    m)
+      override_sub_mode="${OPTARG}" ;;
+    s)
+      override_out_stdout="y" ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
     *)
-    _msg_error \
-      "Invalid argument '${arg}'" \
-      0 && \
-    _set_overrides && \
-    _usage \
-      1
-    ;;
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
   esac
 done
 shift \
-  $(( \
+  $((
     OPTIND - 1 \
   ))
 
-(( $# < 3 )) && \
+if (( $# < 3 )); then
   _usage \
     1
-_set \
-  "sub" \
-  "file" \
-  "${1}"
-_set \
-  "in" \
-  "file" \
-  "${2}"
-(( $# == 3 )) && \
+fi
+sub_file="${1}"
+in_file="${2}"
+if (( $# == 3 )); then
   out_file="${3}"
+fi
 _config_user_init \
   "media-tools"
 _ffmpeg_options_load

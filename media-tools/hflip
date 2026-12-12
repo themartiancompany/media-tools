@@ -2,24 +2,59 @@
 
 # SPDX-License-Identifier: AGPL-3.0
 
-#    ----------------------------------------------------------------------
+#    -----------------------------------------------------
 #    Copyright © 2024, 2025, 2026  Pellegrino Prevete
 #
 #    All rights reserved
-#    ----------------------------------------------------------------------
+#    -----------------------------------------------------
 #
-#    This program is free software: you can redistribute it and/or modify
-#    it under the terms of the GNU Affero General Public License as published by
-#    the Free Software Foundation, either version 3 of the License, or
-#    (at your option) any later version.
+#    This program is free software: you can redistribute
+#    it and/or modify it under the terms of the
+#    GNU Affero General Public License as published by
+#    the Free Software Foundation, either version 3 of
+#    the License, or (at your option) any later version.
 #
-#    This program is distributed in the hope that it will be useful,
-#    but WITHOUT ANY WARRANTY; without even the implied warranty of
-#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#    GNU Affero General Public License for more details.
+#    This program is distributed in the hope that it
+#    will be useful, but WITHOUT ANY WARRANTY;
+#    without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#    See the GNU Affero General Public License for
+#    more details.
 #
-#    You should have received a copy of the GNU Affero General Public License
-#    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#    You should have received a copy of the
+#    GNU Affero General Public License
+#    along with this program.
+#    If not, see <https://www.gnu.org/licenses/>.
+
+_bin="$(
+  dirname \
+    "$(command \
+         -v \
+         "env")")"
+_lib="$(
+  realpath \
+    "${_bin}/../lib")"
+_crash_bash="${_lib}/libcrash-bash/crash-bash"
+_sourced \
+  "${_crash_bash}" 2>"/dev/null" || \
+source \
+  "${_crash_bash}"
+
+# Check all required programs
+# are available
+_requirements() {
+  _check_cmd \
+    'ffmpeg'
+}
+
+# shellcheck disable=SC2034
+_global_variables() {
+  make_date=""
+  in_file=""
+  out_file=""
+  color=""
+  quiet=""
+}
 
 # Flip a video horizontally
 # $1: input video file
@@ -37,7 +72,217 @@ _hflip() {
   "${_out}"
 }
 
-_in="${1}"
-_out="${2}"
+_out_file_auto_detect() {
+  local \
+    _out_file
+  _out_file=""
+  if [[ "${out_file}" == "" ]]; then
+    _in_file_name="$(
+      _rm_ext \
+        "${in_file}")"
+    _out_file="${_in_file_name}.hflip.mp4"
+  fi
+  _set_override \
+    "out" \
+    "file" \
+    "${_out_file}"
+}
 
-_hflip "${_in}" "${_out}"
+_set_overrides() {
+  if [[ -v override_color ]]; then
+    color="${override_color}"
+  elif [[ -z "${color}" ]]; then
+    color="n"
+  fi
+  if [[ -v override_quiet ]]; then
+    quiet="${override_quiet}"
+  elif [[ -z "${quiet}" ]]; then
+    quiet="y"
+  fi
+  _set_override \
+    "make" \
+    "date" \
+    "$(_get_date_human)"
+  _out_file_auto_detect
+}
+
+# Shows configuration options.
+_show_config() {
+  _msg_info "${app_name} configuration"
+  _msg_info "                Make date:   ${make_date}"
+  _msg_info "               Input file:   ${in_file}"
+  _msg_info "              Output file:   ${out_file}"
+}
+
+# Show help usage, with an exit status.
+# $1: exit status number.
+_usage() {
+  local \
+    _exit_code="${1}" \
+    _usage_text
+  IFS='' \
+    read \
+      -r \
+      -d '' \
+      _usage_text << \
+        ENDUSAGETEXT || true
+
+Horizontally flips a video.
+
+Usage:
+
+  ${app_name}
+    [options]
+    <in-file>
+  ( <out-file> )
+
+  arguments:
+
+    <in-file>
+
+    Input media file.
+
+    <out-file>
+
+   Output media file.
+   Defaults to "<input-file>.hflip.mp4".
+
+  options:
+
+     -c,
+     --color
+
+     Whether to enable color output.
+
+     -h,
+     --help
+
+     This message.
+
+     -v,
+     --verbose
+
+     Enable verbose output.
+
+ENDUSAGETEXT
+  _printf \
+    '%s\n' \
+    "${_usage_text}"
+  exit \
+    "${_exit_code}"
+}
+
+_globals
+_global_variables
+_requirements
+while \
+  getopts \
+    'c-:vh?' \
+    arg; do
+  case \
+    "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        verbose=*)
+          override_verbose="${OPTARG#verbose=}"
+          if [[ "${override_verbose}" != "n" && \
+                "${override_verbose}" != "y"  ]]; then
+            _msg=(
+              "Verbose option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi
+          if [[ "${override_verbose}" == "y" ]]; then
+            override_quiet="n"
+          elif [[ "${override_verbose}" == "n" ]]; then
+            override_quiet="y"
+          fi ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
+    *)
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
+  esac
+done
+shift \
+  $((
+    OPTIND - 1 \
+  ))
+if (( $# < 1 )); then
+  _msg=(
+    "No input file given."
+  )
+  _set_overrides
+  _usage \
+    1
+fi
+in_file="${1}"
+if (( 1 < $# )); then
+  out_file="${2}"
+fi
+app_opts=(
+  "${in_file}"
+  "${out_file}"
+)
+_hflip \
+  "${app_opts[@]}"
