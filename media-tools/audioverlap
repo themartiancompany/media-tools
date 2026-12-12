@@ -31,7 +31,8 @@ _lib="$(
     "${_bin}/../lib")"
 _crash_bash="${_lib}/libcrash-bash/crash-bash"
 _sourced \
-  "${_crash_bash}" 2>"/dev/null" || \
+  "${_crash_bash}" \
+  2>"/dev/null" || \
 source \
   "${_crash_bash}"
 
@@ -79,9 +80,7 @@ _audioverlap() {
   _msg_info \
     "out: ${_out[*]}"
   if [[ "${_out[*]}" == "" ]] || \
-     [[ "$(_get \
-             "out" \
-	     "stdout")" == "y" ]]; then
+     [[ "${out_stdout}" == "y" ]]; then
     _out+=(
       -
     )
@@ -107,10 +106,6 @@ _audioverlap() {
 # Set defaults and, if present, overrides
 # from arch-grub command line option parameters
 _set_overrides() {
-  _set_override \
-    "out" \
-    "stdout" \
-    "n"
   if [[ -v override_color ]]; then
     color="${override_color}"
   elif [[ -z "${color}" ]]; then
@@ -121,6 +116,10 @@ _set_overrides() {
   elif [[ -z "${quiet}" ]]; then
     quiet="y"
   fi
+  _set_override \
+    "out" \
+    "stdout" \
+    "n"
 }
 
 # Show help usage, with an exit status.
@@ -135,17 +134,19 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Overlay media files
+Overlay audio media files.
 
 Usage:
-  $(_get "app" "name")
+  ${app_name}
     [options]
     <out_file>
     [in_files]
+
   options:
      -s                   Output to stdout.
      -h                   This message.
      -v                   Enable verbose output
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
@@ -161,33 +162,62 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'scvh?' \
+    '-:scvh?' \
     arg; do
   case \
     "${arg}" in
-    s) override_out_stdout="y" ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
-    h|?) _set_overrides && \
-	 _usage \
-           0 ;;
+    -)
+      case \
+        "${OPTARG}" in
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        out-stdout)
+          override_stdout="y" ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac
+    s)
+      override_out_stdout="y" ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
     *)
-    _msg_error \
-      "Invalid argument '${arg}'" \
-      0 && \
-    _set_overrides && \
-    _usage \
-      1
-    ;;
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
   esac
 done
 shift \
-  $(( \
+  $((
     OPTIND - 1 \
   ))
-(( $# < 3 )) && \
+if (( $# < 3 )); then
   _usage \
     1
+fi
 out_file="${1}"
 shift \
   1
@@ -198,6 +228,9 @@ _set_overrides
 _config_user_init \
   "media-tools"
 _ffmpeg_options_load
-_audioverlap \
-  "${out_file}" \
+app_opts=(
+  "${out_file}"
   "${in_files[@]}"
+)
+_audioverlap \
+  "${app_opts[@]}"

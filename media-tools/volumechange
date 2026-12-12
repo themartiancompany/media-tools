@@ -31,7 +31,8 @@ _lib="$(
     "${_bin}/../lib")"
 _crash_bash="${_lib}/libcrash-bash/crash-bash"
 _sourced \
-  "${_crash_bash}" 2>"/dev/null" || \
+  "${_crash_bash}" \
+  2>"/dev/null" || \
 source \
   "${_crash_bash}"
 
@@ -77,9 +78,7 @@ _volumechange() {
   _msg_info \
     "out: ${_out[*]}"
   if [[ "${_out[*]}" == "" ]] || \
-     [[ "$(_get \
-             "out" \
-	     "stdout")" == "y" ]]; then
+     [[ "${out_std}" == "y" ]]; then
     _out+=(
       -
     )
@@ -96,23 +95,44 @@ _volumechange() {
     "${_out[*]}"
 }
 
-# Set defaults and, if present, overrides
-# from arch-grub command line option parameters
-_set_overrides() {
+
+_out_file_auto_detect() {
+  local \
+    _out_file \
+    _out_file_ext \
+    _in_file_name \
+    _msg=()
+  _out_file=""
+  if [[ "${out_file}" == "" ]]; then
+    if [[ "${in_file}" == "" ]]; then
+      if [[ "${override_help}" != "y" && \
+            "${override_error}" != "y" ]]; then
+        _msg=(
+          "Input file should not be empty."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+        1
+      fi
+    else
+      _out_file_ext="$(
+        _get_ext \
+          "${in_file}")"
+      _in_file_name="$(
+        _rm_ext \
+          "${in_file}")"
+      _out_file="${in_file}.${volume_scale}.volume.${_out_file_ext}"
+    fi
+  fi
   _set_override \
     "out" \
     "file" \
-    "$( \
-      _get \
-        "in" \
-	"file").$( \
-	   _get \
-	     "volume" \
-	     "scale").volume"
-  _set_override \
-    "out" \
-    "stdout" \
-    "n"
+    "${_out_file}"
+}
+
+# Set defaults and, if present, overrides
+# from arch-grub command line option parameters
+_set_overrides() {
   if [[ -v override_color ]]; then
     color="${override_color}"
   elif [[ -z "${color}" ]]; then
@@ -123,6 +143,11 @@ _set_overrides() {
   elif [[ -z "${quiet}" ]]; then
     quiet="y"
   fi
+  _out_file_auto_detect
+  _set_override \
+    "out" \
+    "stdout" \
+    "n"
 }
 
 
@@ -130,6 +155,7 @@ _set_overrides() {
 # $1: exit status number.
 _usage() {
   local \
+    _exit_code="${1}" \
     _usage_text
   IFS='' \
     read \
@@ -138,24 +164,26 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Change volume to a media file
+Change volume of a media file.
 
 Usage:
-  $(_get "app" "name")
+  ${app_name}
     [options]
     <in_file>
     <volume_scale>
-    (<out_file>)
+  ( <out_file> )
+
   options:
      -s                   Output to stdout.
      -h                   This message.
      -v                   Enable verbose output
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
     "${_usage_text}"
   exit \
-    "${1}"
+    "${_exit_code}"
 }
 
 _globals
@@ -169,20 +197,28 @@ while \
     arg; do
   case \
     "${arg}" in
-    s) override_out_stdout="y" ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
-    h|?) _set_overrides && \
-	 _usage \
-           0 ;;
+    s)
+      override_out_stdout="y" ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      override_help="y"
+      _set_overrides
+      _usage \
+        0 ;;
     *)
-    _msg_error \
-      "Invalid argument '${arg}'" \
-      0 && \
-    _set_overrides && \
-    _usage \
-      1
-    ;;
+      override_error="y"
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
   esac
 done
 shift \
