@@ -399,10 +399,42 @@ _cmdline_parse() {
   fi
   while \
     getopts \
-      'n:t:ecvh?' \
+      'n:t:e-:cvh?' \
       arg; do
     case \
       "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        normalization-type)
+          override_normalization_type="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        normalization-type=*)
+          override_normalization_type="${OPTARG#normalization-type=}" ;;
+        span-type)
+          override_span_type="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        span-type=*)
+          override_span_type="${OPTARG#span-type=}" ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
       n)
         override_normalization_type="${OPTARG}" ;;
       t)
