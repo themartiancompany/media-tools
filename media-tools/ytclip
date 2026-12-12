@@ -244,7 +244,7 @@ if (( 1 < $# )); then
   clip_start="${2}"
 fi
 if (( 2 < $# )); then
-  clip_lenght="${3}"
+  clip_length="${3}"
 fi
 if (( 3 < $# )); then
   out_file="${4}"
@@ -254,7 +254,7 @@ _show_config
 app_opts=(
   "${input_url}"
   "${clip_start}"
-  "${clip_lenght}"
+  "${clip_length}"
   "${out_file}"
 )	
 _ytclip \
