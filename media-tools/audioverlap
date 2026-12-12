@@ -143,9 +143,18 @@ Usage:
     [in_files]
 
   options:
-     -s                   Output to stdout.
-     -h                   This message.
-     -v                   Enable verbose output
+
+     -s, --out-stdout
+     
+     Output to stdout.
+
+     -h, --help,
+
+     This message.
+
+     -v, --verbose
+     
+     Enable verbose output
 
 ENDUSAGETEXT
   _printf \
