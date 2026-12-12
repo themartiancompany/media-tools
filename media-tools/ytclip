@@ -135,7 +135,7 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Cut clips from video URL parsed by the yt-dlp program (downloader for popular video platforms like YouTube).
+Cuts clips from video URL parsed by the yt-dlp program (downloader for popular video platforms like YouTube).
 
 Usage:
 
