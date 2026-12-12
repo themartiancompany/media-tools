@@ -171,16 +171,29 @@ _usage() {
 Change volume of a media file.
 
 Usage:
+
   ${app_name}
     [options]
-    <in_file>
-    <volume_scale>
-  ( <out_file> )
+    <in-file>
+    <volume-scale>
+  ( <out-file> )
 
   options:
-     -s                   Output to stdout.
-     -h                   This message.
-     -v                   Enable verbose output
+
+     -s
+     --out-stdout
+
+        Output to stdout.
+
+     -h
+     --help
+
+        This message.
+
+     -v
+     --verbose
+
+        Enable verbose output.
 
 ENDUSAGETEXT
   _printf \
@@ -201,6 +214,56 @@ while \
     arg; do
   case \
     "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        out-stdout)
+          override_out_stdout="y" ;;
+        out-stdout=*)
+          override_out_stdout="${OPTARG#out-stdout=}"
+          if [[ "${override_out_stout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Returns output to standard otput (stdout)"
+              "option can only be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_help}" != "n" && \
+                "${override_help}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+
     s)
       override_out_stdout="y" ;;
     c)

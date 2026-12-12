@@ -232,20 +232,6 @@ while \
             OPTIND + 1)) ;;
         sub-mode=*)
           override_sub_mode="${OPTARG#sub-mode=}" ;;
-        out-stdout)
-          override_out_stdout="y"
-        out-stdout=*)
-          override_out_stdout="${OPTARG#out-stdout=}"
-          if [[ "${override_out_stdout}" != "n" && \
-                "${override_out_stdout}" != "y"  ]]; then
-            _msg=(
-              "Output to standard output (stdout) option can only"
-              "be 'y' or 'n'."
-            )
-            _msg_error \
-              "${_msg[*]}" \
-              1
-          fi ;;
         help)
           _set_overrides
           _usage \

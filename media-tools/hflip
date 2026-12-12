@@ -127,7 +127,7 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Horizontally flips a video.
+Horizontally flips a media file.
 
 Usage:
 

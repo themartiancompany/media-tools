@@ -45,7 +45,7 @@ _requirements() {
 # shellcheck disable=SC2034
 _global_variables() {
   out_video=""
-  in_videos=()
+  in_video=""
   box_x=""
   box_y=""
   box_width=""
@@ -106,29 +106,39 @@ _crop() {
     "${_out[*]}"
 }
 
-# Set defaults and, if present, overrides
-# from crop command line option parameters
-_set_overrides() {
-  _set_override \
-    "box" \
-    "x" \
-    "0"
-  _set_override \
-    "box" \
-    "y" \
-    "0"
+_box_width_auto_detect() {
+  local \
+    _box_width
+  _box_width="100"
+  if [[ ! -v "override_box_width" ]]; then
+    _box_width="$(( $(
+      mediasize \
+        -W) / 2 ))"
+  fi
   _set_override \
     "box" \
     "width" \
-    "100"
+    "${_box_width}"
+}
+
+_box_height_auto_detect() {
+  local \
+    _box_height
+  _box_height="100"
+  if [[ ! -v "override_box_height" ]]; then
+    _box_height="$(( $(
+      mediasize \
+        -H) / 2 ))"
+  fi
   _set_override \
     "box" \
     "height" \
-    "100"
-  _set_override \
-    "out" \
-    "stdout" \
-    "n"
+    "${_box_height}"
+}
+
+# Set defaults and, if present, overrides
+# from crop command line option parameters
+_set_overrides() {
   if [[ -v override_color ]]; then
     color="${override_color}"
   elif [[ -z "${color}" ]]; then
@@ -139,12 +149,40 @@ _set_overrides() {
   elif [[ -z "${quiet}" ]]; then
     quiet="y"
   fi
+  _set_override \
+    "box" \
+    "x" \
+    "0"
+  _set_override \
+    "box" \
+    "y" \
+    "0"
+  _box_width_auto_detect
+  _box_height_auto_detect
+  _set_override \
+    "out" \
+    "stdout" \
+    "n"
+}
+
+# Shows configuration options.
+_show_config() {
+  _msg_info "${app_name} configuration"
+  _msg_info "                            Make date:   ${make_date}"
+  _msg_info "                         Input videos:   ${in_video}"
+  _msg_info "                         Output video:   ${out_video}"
+  _msg_info "  Crop box x position (from left top):   ${box_x}"
+  _msg_info "  Crop box y position (from left top):   ${box_y}"
+  _msg_info "                       Crop box width:   ${box_width}"
+  _msg_info "                      Crop box height:   ${box_height}"
+  _msg_info "  Outputs to standard output (stdout):   ${out_stdout}"
 }
 
 # Show help usage, with an exit status.
 # $1: exit status number.
 _usage() {
   local \
+    _exit_code="${1}" \
     _usage_text
   IFS='' \
     read \
@@ -153,37 +191,55 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Crop videos
+Crop videos.
 
 Usage:
-  $(_get "app" "name")
+
+  ${app_name}
     [options]
-    <input_video>
-    <output_video>
-    <box_x>
-    <box_y>
-    <box_width>
-    <box_height>
-  Parameters:
-     box_x                Box left upper vertex x position
-                          Default: $(_get "box" "x")
-     box_y                Box left upper vertex y position
-                          Default: $(_get "box" "y")
-     box_width            Box width in pixel
-                          Default: $(_get "box" "width")
-     box_height           Box height in pixel
-                          Default: $(_get "box" "height")
+    <input-video>
+    <output-video>
+    <box-x>
+    <box-y>
+    <box-width>
+    <box-height>
+
+  arguments:
+
+     box-x                Box left upper vertex x position.
+                          Default: ${box_x}
+
+     box-y                Box left upper vertex y position.
+                          Default: ${box_y}
+
+     box-width            Box width in pixel.
+                          Default: ${box_width}
+
+     box-height           Box height in pixel.
+                          Default: ${box_height}
+
   options:
-     -s                   Output to stdout.
-			  Default: $(_get "out" "stdout")
-     -h                   This message.
-     -v                   Enable verbose output
+
+     -s,
+     --out-stdout
+
+     Outputs to stdout.
+     Default: ${out_stdout}
+
+     -h, --help
+
+     This message.
+
+     -v,  --verbose
+
+     Enable verbose output.
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
     "${_usage_text}"
   exit \
-    "${1}"
+    "${_exit_code}"
 }
 
 _globals
@@ -193,82 +249,152 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'svh?' \
+    's-:vh?' \
     arg; do
   case \
     "${arg}" in
-    s) override_out_stdout="y" ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
-    h|?) _set_overrides && \
-	 _usage \
-           0 ;;
+    -)
+      case \
+        "${OPTARG}" in
+        out-stdout)
+          override_out_stdout="y"
+        out-stdout=*)
+          override_out_stdout="${OPTARG#out-stdout=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Output to standard output (stdout) option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        verbose=*)
+          override_verbose="${OPTARG#verbose=}"
+          if [[ "${override_verbose}" != "n" && \
+                "${override_verbose}" != "y"  ]]; then
+            _msg=(
+              "Verbose option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi
+          if [[ "${override_verbose}" == "y" ]]; then
+            override_quiet="n"
+          elif [[ "${override_verbose}" == "n" ]]; then
+            override_quiet="y"
+          fi ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    s)
+      override_out_stdout="y" ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
     *)
-    _msg_error \
-      "Invalid argument '${arg}'" \
-      0 && \
-    _set_overrides && \
-    _usage \
-      1
-    ;;
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
   esac
 done
 shift \
-  $(( \
+  $((
     OPTIND - 1 \
   ))
-
-(( $# < 2 )) && \
-  _set_overrides && \
+if (( $# < 1 )); then
+  _msg=(
+    "No input video given."
+  )
+  _set_overrides
+  _msg_error \
+    "${_msg[*]}" \
+    0
   _usage \
     1
-_set \
-  "in" \
-  "video" \
-  "${1}"
-_set \
-  "out" \
-  "video" \
-  "${2}"
-_set \
-  "box" \
-  "x" \
-  "${3}"
-_set \
-  "box" \
-  "y" \
-  "${4}"
-_set \
-  "box" \
-  "width" \
-  "${5}"
-_set \
-  "box" \
-  "height" \
-  "${6}"
+fi
+if (( $# < 2 )); then
+  _set_overrides
+  _msg=(
+    "No output video given."
+  )
+  _msg_error \
+    "${_msg[*]}" \
+    0
+  _usage \
+    1
+fi
+in_video="${1}"
+out_video="${2}"
+box_x="${3}"
+box_y="${4}"
+box_width="${5}"
+box_height="${6}"
 _set_overrides
 _config_user_init \
   "media-tools"
 _ffmpeg_options_load
 opts=(
-  "$(_get \
-       "in" \
-       "video")"
-  "$(_get \
-       "out" \
-       "video")"
-  "$(_get \
-       "box" \
-       "x")"
-  "$(_get \
-       "box" \
-       "y")"
-  "$(_get \
-       "box" \
-       "width")"
-  "$(_get \
-       "box" \
-       "height")"
+  "${in_video}"
+  "${out_video}"
+  "${box_x}"
+  "${box_y}"
+  "${box_width}"
+  "${box_height}"
 )
 _crop \
   "${opts[@]}"

@@ -195,7 +195,7 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Add a black time padding to a media file
+Adds a black time padding to a media file.
 
 Usage:
   ${app_name}
@@ -203,16 +203,40 @@ Usage:
     <out-video>
     <in-video>
 
+  arguments:
+
+    <out-video>
+
+    The output video path.
+
+    <in-video>
+
+    The input video path.
+
   options:
 
-     -i                   Black intro duration
-                          Default: ${in_duration}
+     -i <duration>
+     --in-duration <duration>
 
-     -o                   Black outro duration
-                          Default: ${out_duration}
+     Black intro duration.
+     Default: ${in_duration}
 
-     -h                   This message.
-     -v                   Enable verbose output
+     -o <duration>
+     --out-duration <duration>
+
+     Black outro duration.
+     Default: ${out_duration}
+
+     -h,
+     --help
+
+     This message.
+
+     -v,
+     --verbose
+
+      Enable verbose output.
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
@@ -228,10 +252,85 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'i:o:cvh?' \
+    'i:o:-:cvh?' \
     arg; do
   case \
     "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        in-duration)
+          override_in_duration="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        in-duration=*)
+          override_in_duration="${OPTARG#in_duration=}" ;;
+        out-duration)
+          override_out_duration="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        out-duration=*)
+          override_out_duration="${OPTARG#out_duration=}" ;;
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        verbose=*)
+          override_verbose="${OPTARG#verbose=}"
+          if [[ "${override_verbose}" != "n" && \
+                "${override_verbose}" != "y"  ]]; then
+            _msg=(
+              "Verbose option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi
+          if [[ "${override_verbose}" == "y" ]]; then
+            override_quiet="n"
+          elif [[ "${override_verbose}" == "n" ]]; then
+            override_quiet="y"
+          fi ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
     i)
       override_in_duration="${OPTARG}" ;;
     o)

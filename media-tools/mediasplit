@@ -49,7 +49,7 @@ _global_variables() {
   out_stdout=""
   in_file=""
   split_mode=""
-  confirm_disabled=""
+  overwrite_allowed=""
   chunks_amount=""
   chunks_length=""
   out_prefix=""
@@ -96,7 +96,7 @@ _mediasplit() {
   local \
     _in="${1}" \
     _mode="${2}" \
-    _confirm_disabled="${3}" \
+    _overwrite_allowed="${3}" \
     _prefix="${4}" \
     _amount="${5}" \
     _length="${6}" \
@@ -106,13 +106,16 @@ _mediasplit() {
     _start \
     _out \
     _ext \
-    _mediaclip_ops=() \
+    _mediaclip_opts=() \
     _msg=()
   shift \
     6
   _chunks=(
     "$@"
   )
+  if [[ "${_overwrite_allowed}" == "y"  ]]; then
+    _
+  fi
   _ext="$(
     _get_ext \
       "${_in}")"
@@ -149,6 +152,21 @@ _mediasplit() {
   done
 }
 
+_overwrite_allowed_auto_detect() {
+  local \
+    _overwrite_allowed
+  _overwrite_allowed=""
+  if [[ "${quiet}" == "n" ]]; then
+    _overwrite_allowed="n"
+  elif [[ "${quiet}" == "y" ]]; then
+    _overwrite_allowed="y"
+  fi
+  _set_override \
+    "overwrite" \
+    "allowed" \
+    "${_overwrite_allowed}"
+}
+
 # Set defaults and, if present, overrides
 # from arch-grub command line option parameters
 _set_overrides() {
@@ -163,13 +181,10 @@ _set_overrides() {
     quiet="y"
   fi
   _set_override \
-    "confirm" \
-    "disabled" \
-    "n"
-  _set_override \
     "split" \
     "date" \
     "$(_get_date_human)"
+  _overwrite_allowed_auto_detect
   _set_override \
     "out" \
     "prefix" \
@@ -198,7 +213,7 @@ _show_config() {
   _msg_info "               Split mode:   ${split_mode}"
   _msg_info "                  In file:   ${in_file}"
   _msg_info "            Output prefix:   ${out_prefix}"
-  _msg_info "No overwrite confirmation:   ${confirm_disabled}"
+  _msg_info "No overwrite confirmation:   ${overwrite_allowed}"
   _msg_info "            Chunks amount:   ${chunks_amount}"
   _msg_info "            Chunks length:   ${chunks_length}"
   _msg_info "          Selected chunks:   ${chunks_selected[*]}"
@@ -208,7 +223,7 @@ _show_config() {
 # $1: exit status number.
 _usage() {
   local \
-    _exit \
+    _exit_code="${1}" \
     _usage_text
   IFS='' \
     read \
@@ -217,43 +232,74 @@ _usage() {
       _usage_text << \
         ENDUSAGETEXT || true
 
-Split media files
+Split media files.
 
 Usage:
   ${app_name}
     [options]
-    <in_file>
-    (<out_prefix>)
+    <in-file>
+  ( <out-prefix> )
 
-  modes:
-     uniform              to split the media in a given amount
-                          of uniformly sized chunks
-     fixed                to split the media in chunks of
-                          a given length
+  split modes:
+
+     uniform              To split the media in a given amount
+                          of uniformly sized chunks.
+     fixed                To split the media in chunks of
+                          a given length.
 
   options:
-     -y                   Do not ask if to overwrite
-                          output.
-                          Default: "${quiet}"
-     -m                   Split mode;
-                          Default: ${split_mode}
-     -n                   Amount of uniform chunks in which
-                          the media has to be split when
-                          'uniform' split mode is selected.
-                          Default: ${chunks_amount}
-     -l                   Length of the chunks in seconds
-                          in which the media has to be split
-                          when 'fixed' split mode is selected.
-                          Default: ${chunks_length}
-     -r                   Returns only selected chunks.
-     -h                   This message.
-     -v                   Enable verbose output
+
+     -y
+     --overwrite
+  
+        Do not ask if to overwrite output.
+        Defaults to "y" if the verbose
+        option is not activated as well.
+        Default: "${quiet}"
+
+     -m <split-mode>
+     --split-mode <mode>
+
+        Split mode;
+        Default: ${split_mode}
+
+     -n <chunks-amount>
+     --chunks-amount <amount>
+
+        Amount of uniform chunks in which
+        the media has to be split when
+        'uniform' split mode is selected.
+        Default: ${chunks_amount}
+
+     -l <length>
+     --chunks-length <length>
+
+        Length of the chunks in seconds
+        in which the media has to be split
+        when 'fixed' split mode is selected.
+        Default: ${chunks_length}
+
+     -r <chunk-number>
+     --chunks-selected <chunk-number>
+
+        Returns only selected chunks.
+
+     -h
+     --help
+
+        This message.
+
+     -v
+     --verbose
+
+        Enable verbose output.
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
     "${_usage_text}"
   exit \
-    "${1}"
+    "${_exit_code}"
 }
 
 _globals
@@ -263,19 +309,131 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'ym:n:l:r:scvh?' \
+    'ym:n:l:r:s-:cvh?' \
     arg; do
   case \
     "${arg}" in
-    y) override_confirm_disabled="n" ;;
-    m) override_split_mode="${OPTARG}" ;;
-    n) override_chunks_amount="${OPTARG}" ;;
-    l) override_chunks_length="${OPTARG}" ;;
-    r) chunks_selected+=(
-	"${OPTARG}"
-       ) ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
+    -)
+      case \
+        "${OPTARG}" in
+        split-mode)
+          override_split_mode="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        split-mode=*)
+          override_split_mode="${OPTARG#split-mode=}" ;;
+        chunks-amount)
+          override_chunks_amount="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        chunks-amount=*)
+          override_chunks_amount="${OPTARG#chunks_amount=}" ;;
+        chunks-length)
+          override_chunks_length="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        chunks-length=*)
+          override_chunks_length="${OPTARG#chunks_length=}" ;;
+        chunks-selected)
+          chunks_selected+=(
+            "${!OPTIND}"
+          )
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        chunks-selected=*)
+          chunks_selected+=(
+            "${OPTARG#chunks_selected=}"
+          ) ;;
+        overwrite-allowed)
+          override_overwrite_allowed="y" ;;
+        overwrite-allowed=*)
+          override_overwrite_allowed="${OPTARG#overwrite-allowed=}"
+          if [[ "${override_overwrite_allowed}" != "n" && \
+                "${override_overwrite_allowed}" != "y"  ]]; then
+            _msg=(
+              "Allow overwrite with no confirmation"
+	      "option can only be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_out_stdout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        verbose=*)
+          override_verbose="${OPTARG#verbose=}"
+          if [[ "${override_verbose}" != "n" && \
+                "${override_verbose}" != "y"  ]]; then
+            _msg=(
+              "Verbose option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi
+          if [[ "${override_verbose}" == "y" ]]; then
+            override_quiet="n"
+          elif [[ "${override_verbose}" == "n" ]]; then
+            override_quiet="y"
+          fi ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    y)
+      override_overwrite_allowed="n" ;;
+    m)
+      override_split_mode="${OPTARG}" ;;
+    n)
+      override_chunks_amount="${OPTARG}" ;;
+    l)
+      override_chunks_length="${OPTARG}" ;;
+    r)
+      chunks_selected+=(
+        "${OPTARG}"
+      ) ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
     h|?)
       _set_overrides
       _usage \
@@ -310,18 +468,22 @@ if (( "${#}" < 2 )); then
     "${_msg[*]}"
 fi
 in_file="${1}"
-(( $# == 2 )) && \
+if (( 1 < $# )); then
   out_prefix="${2}"
+fi
 _set_overrides
 _config_user_init \
   "media-tools"
 _ffmpeg_options_load
 _show_config
-_mediasplit \
-  "${in_file}" \
-  "${split_mode}" \
-  "${confirm_disabled}" \
-  "${out_prefix}" \
-  "${chunks_amount}" \
-  "${chunks_length}" \
+app_opts=(
+  "${in_file}"
+  "${split_mode}"
+  "${overwrite_allowed}"
+  "${out_prefix}"
+  "${chunks_amount}"
+  "${chunks_length}"
   "${chunks_selected[@]}"
+)
+_mediasplit \
+  "${app_opts[@]}"

@@ -26,7 +26,7 @@ _global_variables() {
   make_date=""
   out_pic=""
   encoding_format=""
-  out_texts=()
+  in_texts=()
   color=""
   quiet=""
 }
@@ -35,22 +35,46 @@ _txt2pic() {
   local \
     _out="${1}" \
     _format="${2}" \
-    _in=()
+    _in=() \
+    _txt2bin_opts=() \
+    _msg=()
   shift \
     2
   _in=(
     "$@"
   )
-  if [[ "${_format}" == "base64" ]]; then
-    txt2bin \
-      "${_out}" \
-      "${_in[@]}"
+  if [[ "${_format}" != "base64" ]]; then
+    _msg=(
+      "Unsupported encoding format"
+      "'${_format}'."
+    )
+    _msg_error \
+      "${_msg[*]}" \
+      1
   fi
+  _txtbin_opts+=(
+    -f
+      "${_format}"
+  )
+  txt2bin \
+    "${_txt2bin_opts[@]}" \
+    "${_out}" \
+    "${_in[@]}"
 }
 
 # Set defaults and, if present, overrides
 # from arch-grub command line option parameters
 _set_overrides() {
+  if [[ -v override_color ]]; then
+    color="${override_color}"
+  elif [[ -z "${color}" ]]; then
+    color="n"
+  fi
+  if [[ -v override_quiet ]]; then
+    quiet="${override_quiet}"
+  elif [[ -z "${quiet}" ]]; then
+    quiet="y"
+  fi
   _set_override \
     "make" \
     "date" \
@@ -63,24 +87,31 @@ _set_overrides() {
     "out" \
     "pic" \
     ""
-  if [[ -v override_color ]]; then
-    color="${override_color}"
-  elif [[ -z "${color}" ]]; then
-    color="n"
-  fi
-  if [[ -v override_quiet ]]; then
-    quiet="${override_quiet}"
-  elif [[ -z "${quiet}" ]]; then
-    quiet="y"
-  fi
+}
+
+_in_texts_check() {
+  local \
+    _file \
+    _msg=()
+  for _file in "${_input_texts[@]}"; do
+    if [[ ! -e "${_file}" ]]; then
+      _msg=(
+        "File '${_file}'"
+        "does not exist."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        1
+    fi
+  done
 }
 
 # Shows configuration options.
 _show_config() {
   _msg_info "${app_name} configuration"
-  _msg_info "                Make date:   $(_get "make" "date")"
-  _msg_info "          Encoding format:   $(_get "encoding" "format")"
-  _msg_info "              Out picture:   $(_get "out" "pic")"
+  _msg_info "                Make date:   ${make_date}"
+  _msg_info "          Encoding format:   ${encoding_format}"
+  _msg_info "              Out picture:   ${out_pic}"
   _msg_info "          In text file(s):   ${in_texts[*]}"
 }
 
@@ -88,6 +119,7 @@ _show_config() {
 # $1: exit status number.
 _usage() {
   local \
+    _exit_code="${1}" \
     _usage_text
   IFS='' \
     read \
@@ -99,23 +131,35 @@ _usage() {
 Converts text to picture.
 
 Usage:
-  $(_get "app" "name")
+  ${app_name}
     [options]
-    <out_pic>
-    [in_txt]
+    <out-pic>
+    [in-txt]
 
   options:
-     -f <encoding_format> Encoding format ('base64').
-                          Default: '$(_get "encoding" "format")'
 
-     -h                   This message.
-     -v                   Enable verbose output
+     -f <encoding-format>
+     --encoding-format <format>
+
+        Encoding format. It can be 'base64'.
+        Default: '${encoding_format}'
+
+     -h
+     --help
+
+        This message.
+
+     -v
+     --verbose
+
+        Enable verbose output
+
 ENDUSAGETEXT
   _printf \
     '%s\n' \
     "${_usage_text}"
   exit \
-    "${1}"
+    "${_exit_code}"
 }
 
 _globals
@@ -125,41 +169,128 @@ _requirements
 # shellcheck disable=SC2034
 while \
   getopts \
-    'f:cvh?' \
+    'f:-:cvh?' \
     arg; do
   case \
     "${arg}" in
-    f) override_encoding_format="${OPTARG}" ;;
-    c) override_color="y" ;;
-    v) override_quiet="n" ;;
-    h|?) _set_overrides && \
-	 _usage \
-           0 ;;
+    -)
+      case \
+        "${OPTARG}" in
+        encoding-type)
+          override_encoding_type="${!OPTIND}"
+          OPTIND=$((
+            OPTIND + 1)) ;;
+        encoding-type=*)
+          override_encoding_type="${OPTARG#encoding-type=}" ;;
+        color=*)
+          override_color="${OPTARG#color=}"
+          if [[ "${override_color}" != "n" && \
+                "${override_color}" != "y"  ]]; then
+            _msg=(
+              "Color option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        color)
+          override_color="y" ;;
+        help=*)
+          override_help="${OPTARG#help=}"
+          if [[ "${override_help}" != "n" && \
+                "${override_help}" != "y"  ]]; then
+            _msg=(
+              "Help option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        verbose=*)
+          override_verbose="${OPTARG#verbose=}"
+          if [[ "${override_verbose}" != "n" && \
+                "${override_verbose}" != "y"  ]]; then
+            _msg=(
+              "Verbose option can only"
+              "be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi
+          if [[ "${override_verbose}" == "y" ]]; then
+            override_quiet="n"
+          elif [[ "${override_verbose}" == "n" ]]; then
+            override_quiet="y"
+          fi ;;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    f)
+      override_encoding_format="${OPTARG}" ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
     *)
-    _msg_error \
-      "Invalid argument '${arg}'" \
-      0 && \
-    _set_overrides && \
-    _usage \
-      1
-    ;;
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
   esac
 done
 shift \
-  $(( \
+  $((
     OPTIND - 1 \
   ))
-(( "$#" < 2 )) && \
+if (( "$#" < 1 )); then
+  _msg=(
+    "No output picture path given."
+  )
   _msg_error \
-    "missing arguments" \
-    0 && \
-  _set_overrides && \
+    "${_msg[*]}" \
+    0
+  _set_overrides
   _usage \
     1
-_set \
-  "out" \
-  "pic" \
-  "${1}"
+fi
+out_pic="${1}"
+if (( "$#" < 2 )); then
+  _msg=(
+    "No input text given."
+  )
+  _msg_error \
+    "${_msg[*]}" \
+    0
+  _set_overrides
+  _usage \
+    1
+fi
 shift \
   1
 in_texts+=(
@@ -167,13 +298,10 @@ in_texts+=(
 )
 _set_overrides
 _show_config
+_in_texts_check
 app_opts=(
-  "$(_get \
-       "out" \
-       "pic")"
-  "$(_get \
-       "encoding" \
-       "format")"
+  "${out_pic}"
+  "${encoding_format}"
   "${in_texts[@]}"
 )
 _txt2pic \

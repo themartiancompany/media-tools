@@ -78,19 +78,27 @@ _ytclip () {
     _urls <<< \
       "$(yt-dlp \
            --youtube-skip-dash-manifest \
-  	 -g \
-  	 "${_url}")"
+  	   -g \
+  	   "${_url}")"
   _opts=(
-    -ss "${_start}"
-    -i "${_urls[0]}"
-    -ss "${_start}"
-    -i "${_urls[1]}"
-    -ss 5
-    -map 0:v
+    -ss
+      "${_start}"
+    -i
+      "${_urls[0]}"
+    -ss
+      "${_start}"
+    -i
+      "${_urls[1]}"
+    -ss
+      5
+    -map
+      "0:v"
     # -map 0:a
     -map 1:a
-    -c:v libx264
-    -c:a libvorbis
+    -c:v
+      "libx264"
+    -c:a
+      "libvorbis"
     -t "${_len}")
   ffmpeg \
     "${_opts[@]}" \
