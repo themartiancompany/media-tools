@@ -122,6 +122,13 @@ _set_overrides() {
     "n"
 }
 
+# Shows configuration options.
+_show_config() {
+  _msg_info "${app_name} configuration"
+  _msg_info "                 Out file:   ${out_file}"
+  _msg_info "                 In files:   ${in_files[*]}"
+}
+
 # Show help usage, with an exit status.
 # $1: exit status number.
 _usage() {
@@ -139,8 +146,8 @@ Overlay audio media files.
 Usage:
   ${app_name}
     [options]
-    <out_file>
-    [in_files]
+    <out-file>
+    [in-files]
 
   options:
 
@@ -237,6 +244,7 @@ _set_overrides
 _config_user_init \
   "media-tools"
 _ffmpeg_options_load
+_show_config
 app_opts=(
   "${out_file}"
   "${in_files[@]}"

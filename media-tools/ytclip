@@ -1,6 +1,64 @@
 #!/usr/bin/env bash
-#
+
 # SPDX-License-Identifier: AGPL-3.0
+
+#    -----------------------------------------------------
+#    Copyright © 2024, 2025, 2026  Pellegrino Prevete
+#
+#    All rights reserved
+#    -----------------------------------------------------
+#
+#    This program is free software: you can redistribute
+#    it and/or modify it under the terms of the
+#    GNU Affero General Public License as published by
+#    the Free Software Foundation, either version 3 of
+#    the License, or (at your option) any later version.
+#
+#    This program is distributed in the hope that it
+#    will be useful, but WITHOUT ANY WARRANTY;
+#    without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#    See the GNU Affero General Public License for
+#    more details.
+#
+#    You should have received a copy of the
+#    GNU Affero General Public License
+#    along with this program.
+#    If not, see <https://www.gnu.org/licenses/>.
+
+_bin="$(
+  dirname \
+    "$(command \
+         -v \
+         "env")")"
+_lib="$(
+  realpath \
+    "${_bin}/../lib")"
+_crash_bash="${_lib}/libcrash-bash/crash-bash"
+_sourced \
+  "${_crash_bash}" \
+  2>"/dev/null" || \
+source \
+  "${_crash_bash}"
+
+# Check all required programs
+# are available
+_requirements() {
+  _check_cmd \
+    'ffmpeg'
+  _check_cmd \
+    'yt-dlp'
+}
+
+# shellcheck disable=SC2034
+_global_variables() {
+  input_url=""
+  clip_start=""
+  clip_length=""
+  out_file=""
+  color=""
+  quiet=""
+}
 
 # Clip audio segment from youtube video
 # $1: URL
@@ -15,7 +73,6 @@ _ytclip () {
   _out="${4}" \
   _urls=() \
   _opts=()
-	
   readarray \
     -t \
     _urls <<< \
@@ -23,7 +80,6 @@ _ytclip () {
            --youtube-skip-dash-manifest \
   	 -g \
   	 "${_url}")"
-
   _opts=(
     -ss "${_start}"
     -i "${_urls[0]}"
@@ -36,18 +92,170 @@ _ytclip () {
     -c:v libx264
     -c:a libvorbis
     -t "${_len}")
-
   ffmpeg \
     "${_opts[@]}" \
     "${_out}"
 }
 
-_url="${1}"
-_start="${2}"
-_len="${3}"
-_out="${4}"
- 
-_ytclip "${_url}" \
-        "${_start}" \
-        "${_len}" \
-        "${_out}"
+_set_overrides() {
+  _set_override \
+    "clip" \
+    "start" \
+    "0"
+  _set_override \
+    "clip" \
+    "length" \
+    "60"
+  _set_override \
+    "out" \
+    "file" \
+    "clip.mp4"
+}
+
+
+# Shows configuration options.
+_show_config() {
+  _msg_info "${app_name} configuration"
+  _msg_info "                Input URL:   ${input_url}"
+  _msg_info "               Clip start:   ${clip_start}"
+  _msg_info "              Clip length:   ${clip_length}"
+  _msg_info "              Output file:   ${output_file}"
+}
+
+# Show help usage, with an exit status.
+# $1: exit status number.
+_usage() {
+  local \
+    _exit_code="${1}" \
+    _usage_text
+  IFS='' \
+    read \
+      -r \
+      -d '' \
+      _usage_text << \
+        ENDUSAGETEXT || true
+
+Cut clips from video URL parsed by the yt-dlp program (downloader for popular video platforms like YouTube).
+
+Usage:
+
+  ${app_name}
+    [options]
+    <input-url>
+  ( <clip-start>
+    <clip-length>
+    <out-file> )
+
+  arguments:
+
+    clip-start
+
+    Seconds from the start at which the clip cut operation should start.
+    Defaults to '${clip_start}'.
+
+    clip-length
+
+    Seconds the clip should be long.
+    Defaults to '${clip_length}'.
+
+    out-file
+
+    Output file path. Defaults to '${out_file}'.
+
+  options:
+
+     -h, --help,
+
+     This message.
+
+     -v, --verbose
+     
+     Enable verbose output
+
+ENDUSAGETEXT
+  _printf \
+    '%s\n' \
+    "${_usage_text}"
+  exit \
+    "${_exit_code}"
+}
+
+_globals
+_global_variables
+_requirements
+while \
+  getopts \
+    'c-:vh?' \
+    arg; do
+  case \
+    "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        help)
+          _set_overrides
+          _usage \
+            0 ;;
+        verbose)
+          override_quiet="y";;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
+    c)
+      override_color="y" ;;
+    v)
+      override_quiet="n" ;;
+    h|?)
+      _set_overrides
+      _usage \
+        0 ;;
+    *)
+      _msg=(
+        "Invalid argument '${arg}'."
+      )
+      _msg_error \
+        "${_msg[*]}" \
+        0
+      _set_overrides
+      _usage \
+        1 ;;
+  esac
+done
+if (( $# < 1 )); then
+   _msg=(
+     "No input URL given."
+   )
+   _msg_error \
+     "${_msg[*]}" \
+     0
+    _usage \
+      1
+fi
+input_url="${1}"
+if (( 1 < $# )); then
+  clip_start="${2}"
+fi
+if (( 2 < $# )); then
+  clip_lenght="${3}"
+fi
+if (( 3 < $# )); then
+  out_file="${4}"
+fi
+_set_overrides
+_show_config
+app_opts=(
+  "${input_url}"
+  "${clip_start}"
+  "${clip_lenght}"
+  "${out_file}"
+)	
+_ytclip \
+  "${app_opts[@]}"
