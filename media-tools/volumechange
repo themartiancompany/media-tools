@@ -45,6 +45,7 @@ _requirements() {
 
 # shellcheck disable=SC2034
 _global_variables() {
+  make_date=""
   out_stdout=""
   in_file=""
   volume_scale=""
