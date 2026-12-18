@@ -263,7 +263,19 @@ while \
           _set_overrides
           _usage \
             0 ;;
-
+        verbose)
+          override_quiet="y";;
+        *)
+        _msg=(
+          "Invalid argument '${OPTARG}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1 ;;
+      esac ;;
     s)
       override_out_stdout="y" ;;
     c)
