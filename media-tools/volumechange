@@ -79,7 +79,7 @@ _volumechange() {
   _msg_info \
     "out: ${_out[*]}"
   if [[ "${_out[*]}" == "" ]] || \
-     [[ "${out_std}" == "y" ]]; then
+     [[ "${out_stdout}" == "y" ]]; then
     _out+=(
       -
     )
