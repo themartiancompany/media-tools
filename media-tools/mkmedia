@@ -249,7 +249,7 @@ while \
         audio-mode=*)
           override_audio_mode="${OPTARG#audio-mode=}" ;;
         video-encode)
-          override_video_encode="y"
+          override_video_encode="y" ;;
         video-encode=*)
           override_video_encode="${OPTARG#video-encode=}"
           if [[ "${override_video_encode}" != "n" && \
@@ -267,7 +267,7 @@ while \
           _usage \
             0 ;;
         verbose)
-          override_quiet="y";;
+          override_quiet="y" ;;
         *)
         _msg=(
           "Invalid argument '${OPTARG}'."
