@@ -114,7 +114,11 @@ _mediasplit() {
     "$@"
   )
   if [[ "${_overwrite_allowed}" == "y"  ]]; then
-    _
+    _msg=(
+      "I don't think this is implemented."
+    )
+    _msg_info \
+      "${_msg[*]}"
   fi
   _ext="$(
     _get_ext \
