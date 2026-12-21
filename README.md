@@ -84,6 +84,15 @@ on
 [`media-tools-ur`](
   https://github.com/themartiancompany/media-tools-ur).
 
+A mirror of the Media Tools source code is on
+The Martian Company's Github namespace on
+[`themartiancompany/media-tools`](
+  https://github.com/themartiancompany/media-tools).
+
+A mirror of this website is on that repository's
+[Github Pages](
+  https://themartiancompany.github.io/media-tools).
+
 ### Documentation
 
 All programs include an help which
