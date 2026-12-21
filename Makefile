@@ -280,6 +280,52 @@ build-html-rst-pandoc:
 	      "$${PWD}/$${_file%.rst}.html"; \
 	done
 
+gh-pages:
+
+	git \
+	  clone \
+	    "https://github.com/$(_GITHUB_NS)/$(_PROJECT)" \
+	    --branch \
+	      "gh-pages" \
+	    "$(BUILD_HTML_DIR)" || \
+	true; \
+	git \
+	  init \
+	    "$(BUILD_HTML_DIR)" \
+	    --initial-branch \
+	      "gh-pages" || \
+	true; \
+	git \
+	  -C \
+	    "$(BUILD_HTML_DIR)" \
+	  remote \
+	    add \
+	      "origin-$(_GITHUB_NS)" \
+	      "github:$(_GITHUB_NS)/$(_PROJECT)" || \
+	true; \
+	git \
+	  -C \
+	    "$(BUILD_HTML_DIR)" \
+	  pull \
+	    "origin-$(_GITHUB_NS)" \
+	      "gh-pages" || \
+	true; \
+	make \
+	  html; \
+	cd \
+	  $(BUILD_HTML_DIR); \
+	git \
+	  add \
+	    "COPYING" \
+            "favicon.ico" \
+	    *".html"; \
+	git \
+ 	  commit \
+	    -a \
+	    -S \
+	    -m \
+	    "Build HTML pages."
+
 install: install-media install-configs install-doc install-man
 
 install-doc:
