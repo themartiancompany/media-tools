@@ -45,6 +45,8 @@ source \
 # are available
 _requirements() {
   _check_cmd \
+    "bc"
+  _check_cmd \
     "convert" \
     "imagemagick"
   _check_cmd \
@@ -73,7 +75,7 @@ _single_ping() {
       "%${_component}"
   )
   identify \
-    "${_identify_opts[@]}"
+    "${_identify_opts[@]}" \
     "${_in}"
 }
 
@@ -103,22 +105,24 @@ _picscale() {
     _wnew \
     _hnew \
     _convert_opts=()
-  _convert_opts+=(
-    -resize \
-      "${_wnew}x${_hnew}!"
-  )
   _h="$(
     _get_height \
       "${_in}")"
   _w="$(
     _get_width \
       "${_in}")"
-  _wnew="$((
-    (_w * _scale) /
-      100))"
-  _hnew="$((
-    (_h * _scale) / 
-      100))"
+  _wnew="$(
+    echo \
+      "(${_w} * ${_scale}) / 100" |
+      bc)"
+  _hnew="$(
+    echo \
+      "(${_h} * ${_scale}) / 100" |
+      bc)"
+  _convert_opts+=(
+    -resize \
+      "${_wnew}x${_hnew}!"
+  )
   convert \
     "${_in}" \
     "${_convert_opts[@]}" \
