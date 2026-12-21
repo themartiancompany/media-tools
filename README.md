@@ -116,3 +116,6 @@ All the programs and the documentation
 are released under the terms of the
 GNU Affero General Public License
 version 3 by Pellegrino Prevete.
+
+[Authors](
+  AUTHORS.rst)
