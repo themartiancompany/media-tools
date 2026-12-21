@@ -2,45 +2,95 @@
 
 # SPDX-License-Identifier: AGPL-3.0
 
-#    ----------------------------------------------------------------------
+#    -----------------------------------------------------
 #    Copyright © 2024, 2025, 2026  Pellegrino Prevete
 #
 #    All rights reserved
-#    ----------------------------------------------------------------------
+#    -----------------------------------------------------
 #
-#    This program is free software: you can redistribute it and/or modify
-#    it under the terms of the GNU Affero General Public License as published by
-#    the Free Software Foundation, either version 3 of the License, or
-#    (at your option) any later version.
+#    This program is free software: you can redistribute
+#    it and/or modify it under the terms of the
+#    GNU Affero General Public License as published by
+#    the Free Software Foundation, either version 3 of
+#    the License, or (at your option) any later version.
 #
-#    This program is distributed in the hope that it will be useful,
-#    but WITHOUT ANY WARRANTY; without even the implied warranty of
-#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#    GNU Affero General Public License for more details.
+#    This program is distributed in the hope that it
+#    will be useful, but WITHOUT ANY WARRANTY;
+#    without even the implied warranty of
+#    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+#    See the GNU Affero General Public License for
+#    more details.
 #
-#    You should have received a copy of the GNU Affero General Public License
-#    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#    You should have received a copy of the
+#    GNU Affero General Public License
+#    along with this program.
+#    If not, see <https://www.gnu.org/licenses/>.
+
+_bin="$(
+  dirname \
+    "$(command \
+         -v \
+         "env")")"
+_lib="$(
+  realpath \
+    "${_bin}/../lib")"
+_crash_bash="${_lib}/libcrash-bash/crash-bash"
+_sourced \
+  "${_crash_bash}" \
+  2>"/dev/null" || \
+source \
+  "${_crash_bash}"
+
+# Check all required programs
+# are available
+_requirements() {
+  _check_cmd \
+    "convert" \
+    "imagemagick"
+  _check_cmd \
+    "identify" \
+    "imagemagick"
+}
+
+# shellcheck disable=SC2034
+_global_variables() {
+  scale_date=""
+  in_file=""
+  target_scale=""
+  out_file=""
+  color=""
+  quiet=""
+}
 
 _single_ping() {
   local \
     _in="${1}" \
-    _component="${2}"
+    _component="${2}" \
+    _identify_opts=()
+  _identify_opts+=(
+    -ping
+    -format
+      "%${_component}"
+  )
   identify \
-    -ping \
-    -format "%${_component}" \
+    "${_identify_opts[@]}"
     "${_in}"
 }
 
 _get_height() {
   local \
     _in="${1}"
-  _single_ping "${_in}" "h"
+  _single_ping \
+    "${_in}" \
+    "h"
 }
 
 _get_width() {
   local \
     _in="${1}"
-  _single_ping "${_in}" "w"
+  _single_ping \
+    "${_in}" \
+    "w"
 }
 
 _picscale() {
@@ -51,19 +101,195 @@ _picscale() {
     _w \
     _h \
     _wnew \
-    _hnew
-  _h="$(_get_height "${_in}")"
-  _w="$(_get_width "${_in}")"
-  _wnew="$(( (_w * _scale) / 100))"
-  _hnew="$(( (_h * _scale) / 100))"
+    _hnew \
+    _convert_opts=()
+  _convert_opts+=(
+    -resize \
+      "${_wnew}x${_hnew}!"
+  )
+  _h="$(
+    _get_height \
+      "${_in}")"
+  _w="$(
+    _get_width \
+      "${_in}")"
+  _wnew="$((
+    (_w * _scale) /
+      100))"
+  _hnew="$((
+    (_h * _scale) / 
+      100))"
   convert \
     "${_in}" \
-    -resize "${_wnew}x${_hnew}"\! \
+    "${_convert_opts[@]}" \
     "${_out}"
 }
 
-_in="${1}"
-_out="${2}"
-_scale="${3}"
+# Set defaults and, if present, overrides
+# from command line option parameters
+_set_overrides() {
+  if [[ -v override_color ]]; then
+    color="${override_color}"
+  elif [[ -z "${color}" ]]; then
+    color="n"
+  fi
+  if [[ -v override_quiet ]]; then
+    quiet="${override_quiet}"
+  elif [[ -z "${quiet}" ]]; then
+    quiet="y"
+  fi
+  _set_override \
+    "scale" \
+    "date" \
+    "$(_get_date_human)"
+}
 
-_picscale "${_in}" "${_out}" "${_scale}"
+# Shows configuration options.
+_show_config() {
+  _msg_info "${app_name} configuration"
+  _msg_info "               Scale date:   ${scale_date}"
+  _msg_info "                  In file:   ${in_file}"
+  _msg_info "             Target scale:   ${target_scale}"
+  _msg_info "                 Out file:   ${out_file}"
+}
+
+# Show help usage, with an exit status.
+# $1: exit status number.
+_usage() {
+  local \
+    _exit_code="${1}" \
+    _usage_text
+  IFS='' \
+    read \
+      -r \
+      -d '' \
+      _usage_text << \
+        ENDUSAGETEXT || true
+
+Scale pictures.
+
+Usage:
+  ${app_name}
+    [options]
+    <in-file>
+    <out-file>
+    <target-scale>
+
+  options:
+     -h          This message.
+     -v          Enable verbose output.
+
+ENDUSAGETEXT
+  _printf \
+    '%s\n' \
+    "${_usage_text}"
+  exit \
+    "${_exit_code}"
+}
+
+_globals
+_global_variables
+_requirements
+getopts_opts="$(
+  printf \
+    "%s" \
+    "s" \
+    "$(_crash_bash_getopts_params_get)")"
+while \
+  getopts \
+    "${getopts_opts}" \
+    arg; do
+  _crash_bash_getopts_case
+  case \
+    "${arg}" in
+    -)
+      case \
+        "${OPTARG}" in
+        out-stdout)
+          override_out_stdout="y" ;;
+        out-stdout=*)
+          override_out_stdout="${OPTARG#out-stdout=}"
+          if [[ "${override_out_stout}" != "n" && \
+                "${override_out_stdout}" != "y"  ]]; then
+            _msg=(
+              "Returns output to standard otput (stdout)"
+              "option can only be 'y' or 'n'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              1
+          fi ;;
+        *)
+          _arg="${_arg%=*}"
+          if [[ " $(_crash_bash_words_params_get) " != *" ${_arg} "* ]]; then
+            _msg=(
+              "Invalid argument '${OPTARG}'."
+            )
+            _msg_error \
+              "${_msg[*]}" \
+              0
+            _set_overrides
+            _usage \
+              1
+          fi ;;
+      esac ;;
+    *)
+      if [[ " ${getopts_opts} " != *"${arg}"* ]]; then
+        override_error="y"
+        _msg=(
+          "Invalid argument '${arg}'."
+        )
+        _msg_error \
+          "${_msg[*]}" \
+          0
+        _set_overrides
+        _usage \
+          1
+      fi ;;
+  esac
+done
+shift \
+  $((
+    OPTIND - 1 ))
+if (( $# < 1 )); then
+  _msg=(
+    "No input file given."
+  )
+  _msg_error \
+    "${_msg[*]}" \
+    0
+  _usage \
+    1
+fi
+if (( $# < 2 )); then
+  _msg=(
+    "No target scale set."
+  )
+  _msg_error \
+    "${_msg[*]}" \
+    0
+  _usage \
+    1
+fi
+
+if (( $# < 3 )); then
+  _msg=(
+    "No output file set."
+  )
+  _msg_error \
+    "${_msg[*]}" \
+    0
+  _usage \
+    1
+fi
+in_file="${1}"
+out_file="${2}"
+target_scale="${3}"
+_show_config
+app_opts=(
+  "${in_file}"
+  "${out_file}"
+  "${target_scale}"
+)
+_picscale \
+  "${app_opts[@]}"
