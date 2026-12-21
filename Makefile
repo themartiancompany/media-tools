@@ -182,8 +182,7 @@ html:
 	  $(RST_FILES) \
 	  *".html" \
 	  *".tags" \
-	  "data/favicon.ico" \
-	  "data/dark-mode.html" \
+	  "man/dark-mode.css" \
 	  "$(BUILD_HTML_DIR)"; \
 	for _file \
 	  in "favicon.html" \
@@ -211,7 +210,7 @@ html:
 	  "$(BUILD_HTML_DIR)/favicon.html" \
 	  "$(BUILD_HTML_DIR)/"*".tags.html" \
 	  "$(BUILD_HTML_DIR)/"*".tags" \
-	  "$(BUILD_HTML_DIR)/dark-mode.html" \
+	  "$(BUILD_HTML_DIR)/dark-mode.css" \
 	  "$(BUILD_HTML_DIR)/"*.md \
 	  "$(BUILD_HTML_DIR)/"*.rst;
 
@@ -244,7 +243,7 @@ build-html-md-pandoc:
 	    -H \
 	      "$${PWD}/$${_file%.md}.tags.html" \
 	    -H \
-	      "dark-mode.html" \
+	      "dark-mode.css" \
 	    -H \
 	      "favicon.html" \
 	    -V \
@@ -273,7 +272,7 @@ build-html-rst-pandoc:
 	    -H \
 	      "$${PWD}/$${_file%.rst}.tags.html" \
 	    -H \
-	      "dark-mode.html" \
+	      "dark-mode.css" \
 	    -H \
 	      "favicon.html" \
 	    -o \
